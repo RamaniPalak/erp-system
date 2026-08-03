@@ -8,7 +8,8 @@ and in one place we can unit test.
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.models import Product, Customer, SalesOrder, OrderItem
+from app.models import Product, Customer, SalesOrder, OrderItem, User
+from app.security import hash_password
 
 
 # ---------------------------------------------------------------------------
@@ -27,6 +28,26 @@ def list_low_stock_products(db: Session) -> list[Product]:
 
 def get_customer_by_email(db: Session, email: str) -> Customer | None:
     return db.query(Customer).filter(Customer.email == email).first()
+
+
+def get_user_by_email(db: Session, email: str) -> User | None:
+    return db.query(User).filter(User.email == email).first()
+
+
+def create_user(db: Session, full_name: str, email: str, password: str, role: str) -> User:
+    """Hashes the password before it ever touches the database - crud.py
+    is the one place that's allowed to write to the users table, so this
+    is the one place that needs to remember to hash."""
+    user = User(
+        full_name=full_name,
+        email=email,
+        password_hash=hash_password(password),
+        role=role,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user
 
 
 def list_products(db: Session, skip: int = 0, limit: int = 100) -> list[Product]:

@@ -4,9 +4,16 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app import crud
+from app.dependencies import require_role
 from app.schemas.product import ProductCreate, ProductUpdate, ProductOut
 
 router = APIRouter()
+
+# Managing inventory (create/update/delete) is restricted to INVENTORY and
+# ADMIN roles. Reading the catalog (GET routes below) stays open to any
+# authenticated-or-not caller, since SALES staff and the storefront both
+# need to browse products.
+manage_inventory = require_role("ADMIN", "INVENTORY")
 
 
 @router.get("/", response_model=list[ProductOut])
@@ -29,7 +36,7 @@ def get_product(product_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/", response_model=ProductOut, status_code=status.HTTP_201_CREATED)
-def create_product(payload: ProductCreate, db: Session = Depends(get_db)):
+def create_product(payload: ProductCreate, db: Session = Depends(get_db), _=Depends(manage_inventory)):
     try:
         return crud.create_product(db, payload.model_dump())
     except IntegrityError:
@@ -38,7 +45,9 @@ def create_product(payload: ProductCreate, db: Session = Depends(get_db)):
 
 
 @router.patch("/{product_id}", response_model=ProductOut)
-def update_product(product_id: int, payload: ProductUpdate, db: Session = Depends(get_db)):
+def update_product(
+    product_id: int, payload: ProductUpdate, db: Session = Depends(get_db), _=Depends(manage_inventory)
+):
     product = crud.get_product(db, product_id)
     if not product:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
@@ -50,7 +59,7 @@ def update_product(product_id: int, payload: ProductUpdate, db: Session = Depend
 
 
 @router.delete("/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_product(product_id: int, db: Session = Depends(get_db)):
+def delete_product(product_id: int, db: Session = Depends(get_db), _=Depends(manage_inventory)):
     product = crud.get_product(db, product_id)
     if not product:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")

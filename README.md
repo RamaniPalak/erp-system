@@ -5,6 +5,7 @@ FastAPI + SQLAlchemy backend for the E-Commerce ERP System.
 **Completed so far:**
 - Task 1: Database schema & SQLAlchemy models
 - Task 2: REST CRUD endpoints for Products, Customers, and Sales Orders
+- Task 3: JWT authentication + role-based access control
 
 ## Project layout
 
@@ -21,11 +22,15 @@ erp-backend/
 │   │   ├── customer.py
 │   │   ├── sales_order.py
 │   │   └── order_item.py
+│   ├── security.py        # password hashing (bcrypt) + JWT create/decode
+│   ├── dependencies.py    # get_current_user / require_role FastAPI dependencies
 │   ├── schemas/           # Pydantic request/response models per resource
+│   │   ├── user.py
 │   │   ├── product.py
 │   │   ├── customer.py
 │   │   └── sales_order.py
 │   └── routers/           # FastAPI endpoint definitions per resource
+│       ├── auth.py
 │       ├── products.py
 │       ├── customers.py
 │       └── orders.py
@@ -58,7 +63,9 @@ constraints, same foreign keys and ON DELETE behavior.
 3. **Configure environment:**
    ```bash
    cp .env.example .env
-   # then edit .env and paste in your real Neon/Supabase connection string
+   # edit .env: paste in your real Neon/Supabase connection string, and
+   # generate a real JWT secret with:
+   python3 -c "import secrets; print(secrets.token_hex(32))"
    ```
 
 4. **Run the dev server:**
@@ -67,6 +74,51 @@ constraints, same foreign keys and ON DELETE behavior.
    ```
    Visit `http://localhost:8000/docs` for the interactive Swagger UI, and
    `http://localhost:8000/health` for the health check.
+
+## Authentication & roles (Task 3)
+
+Auth uses JWT bearer tokens. Passwords are hashed with bcrypt - the
+plaintext password is never stored, and `password_hash` is never returned
+by any endpoint.
+
+**Auth endpoints** (`/api/auth`)
+| Method | Path | Description |
+|---|---|---|
+| POST | `/register` | Create a user account (`full_name`, `email`, `password`, `role`) |
+| POST | `/login` | Exchange email+password for a JWT. Body is form-encoded: `username=<email>&password=<password>` (standard OAuth2 password flow, so the `/docs` "Authorize" button works out of the box) |
+| GET | `/me` | Return the currently authenticated user |
+
+Send the token on subsequent requests as `Authorization: Bearer <token>`.
+
+**Role permissions:**
+| Action | ADMIN | SALES | INVENTORY |
+|---|---|---|---|
+| Read products/customers/orders | ✅ (no auth required) | ✅ | ✅ |
+| Create/update/delete products | ✅ | ❌ | ✅ |
+| Create/update/delete customers | ✅ | ✅ | ❌ |
+| Create orders | ✅ | ✅ | ❌ |
+| Update order status | ✅ | ✅ | ✅ |
+
+GET endpoints across products/customers/orders remain open to any caller
+(no token required) since browsing the catalog is a read-only operation.
+Only state-changing writes are gated by role.
+
+Example login + authenticated request:
+```bash
+curl -X POST http://localhost:8000/api/auth/login \
+  -d "username=admin@erp.com&password=yourpassword"
+# -> {"access_token": "...", "token_type": "bearer"}
+
+curl -X POST http://localhost:8000/api/products/ \
+  -H "Authorization: Bearer <access_token>" \
+  -H "Content-Type: application/json" \
+  -d '{"sku":"SKU-001","name":"Widget","price":"9.99","stock_quantity":10}'
+```
+
+This whole flow - register two users with different roles, log in, confirm
+wrong password is rejected, confirm role enforcement (SALES blocked from
+creating a product with 403, ADMIN allowed), and confirm reads stay public
+- was smoke-tested end-to-end before this was committed.
 
 ## API endpoints (Task 2)
 
@@ -144,15 +196,15 @@ alembic upgrade head
 
 - **Render:** New Web Service → connect this repo → build command
   `pip install -r requirements.txt` → start command
-  `uvicorn app.main:app --host 0.0.0.0 --port $PORT`. Add `DATABASE_URL`
-  and `CORS_ORIGINS` as environment variables in the Render dashboard
-  (don't commit your real `.env`).
+  `uvicorn app.main:app --host 0.0.0.0 --port $PORT`. Add `DATABASE_URL`,
+  `CORS_ORIGINS`, and `JWT_SECRET_KEY` as environment variables in the
+  Render dashboard (don't commit your real `.env`).
 - Render's free tier spins down after inactivity - the first request after
   idling can take ~30-50s to respond. That's expected, not a bug.
 
-## What's next (Task 3+)
+## What's next (Task 4+)
 
-- `app/routers/auth.py` - password hashing + JWT login/register for the
-  `users` table, plus role-based route protection (ADMIN/SALES/INVENTORY).
-- React (Vite + TypeScript + Tailwind) frontend consuming these endpoints.
+- React (Vite + TypeScript + Tailwind) frontend consuming these endpoints,
+  including a login screen that stores the JWT and attaches it to requests.
 - Deployment: push backend to Render, frontend to Vercel.
+- Optional hardening: refresh tokens, password reset flow, rate limiting on `/login`.

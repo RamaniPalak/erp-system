@@ -6,9 +6,13 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app import crud
 from app.crud import InsufficientStockError
+from app.dependencies import require_role
 from app.schemas.sales_order import SalesOrderCreate, SalesOrderStatusUpdate, SalesOrderOut
 
 router = APIRouter()
+
+place_orders = require_role("ADMIN", "SALES")
+update_order_status_role = require_role("ADMIN", "SALES", "INVENTORY")
 
 
 @router.get("/", response_model=list[SalesOrderOut])
@@ -25,7 +29,7 @@ def get_order(order_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/", response_model=SalesOrderOut, status_code=status.HTTP_201_CREATED)
-def create_order(payload: SalesOrderCreate, db: Session = Depends(get_db)):
+def create_order(payload: SalesOrderCreate, db: Session = Depends(get_db), _=Depends(place_orders)):
     """
     Creates an order and its line items, decrementing stock for every
     product in one atomic transaction (see crud.create_sales_order).
@@ -44,7 +48,12 @@ def create_order(payload: SalesOrderCreate, db: Session = Depends(get_db)):
 
 
 @router.patch("/{order_id}/status", response_model=SalesOrderOut)
-def update_order_status(order_id: int, payload: SalesOrderStatusUpdate, db: Session = Depends(get_db)):
+def update_order_status(
+    order_id: int,
+    payload: SalesOrderStatusUpdate,
+    db: Session = Depends(get_db),
+    _=Depends(update_order_status_role),
+):
     order = crud.get_order(db, order_id)
     if not order:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")

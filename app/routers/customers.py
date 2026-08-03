@@ -4,9 +4,12 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app import crud
+from app.dependencies import require_role
 from app.schemas.customer import CustomerCreate, CustomerUpdate, CustomerOut
 
 router = APIRouter()
+
+manage_customers = require_role("ADMIN", "SALES")
 
 
 @router.get("/", response_model=list[CustomerOut])
@@ -23,7 +26,7 @@ def get_customer(customer_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/", response_model=CustomerOut, status_code=status.HTTP_201_CREATED)
-def create_customer(payload: CustomerCreate, db: Session = Depends(get_db)):
+def create_customer(payload: CustomerCreate, db: Session = Depends(get_db), _=Depends(manage_customers)):
     try:
         return crud.create_customer(db, payload.model_dump())
     except IntegrityError:
@@ -32,7 +35,9 @@ def create_customer(payload: CustomerCreate, db: Session = Depends(get_db)):
 
 
 @router.patch("/{customer_id}", response_model=CustomerOut)
-def update_customer(customer_id: int, payload: CustomerUpdate, db: Session = Depends(get_db)):
+def update_customer(
+    customer_id: int, payload: CustomerUpdate, db: Session = Depends(get_db), _=Depends(manage_customers)
+):
     customer = crud.get_customer(db, customer_id)
     if not customer:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found")
@@ -44,7 +49,7 @@ def update_customer(customer_id: int, payload: CustomerUpdate, db: Session = Dep
 
 
 @router.delete("/{customer_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_customer(customer_id: int, db: Session = Depends(get_db)):
+def delete_customer(customer_id: int, db: Session = Depends(get_db), _=Depends(manage_customers)):
     customer = crud.get_customer(db, customer_id)
     if not customer:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found")

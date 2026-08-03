@@ -10,6 +10,13 @@ class Settings(BaseSettings):
     DATABASE_URL: str
     CORS_ORIGINS: str = "http://localhost:5173"
 
+    # Auth settings. JWT_SECRET_KEY has no default on purpose - the app
+    # should fail to start rather than silently run with a guessable
+    # default secret in production.
+    JWT_SECRET_KEY: str
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 8  # 8 hours
+
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
     @property
