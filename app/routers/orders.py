@@ -1,0 +1,51 @@
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm.exc import NoResultFound
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app import crud
+from app.crud import InsufficientStockError
+from app.schemas.sales_order import SalesOrderCreate, SalesOrderStatusUpdate, SalesOrderOut
+
+router = APIRouter()
+
+
+@router.get("/", response_model=list[SalesOrderOut])
+def list_orders(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
+    return crud.list_orders(db, skip=skip, limit=limit)
+
+
+@router.get("/{order_id}", response_model=SalesOrderOut)
+def get_order(order_id: int, db: Session = Depends(get_db)):
+    order = crud.get_order(db, order_id)
+    if not order:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
+    return order
+
+
+@router.post("/", response_model=SalesOrderOut, status_code=status.HTTP_201_CREATED)
+def create_order(payload: SalesOrderCreate, db: Session = Depends(get_db)):
+    """
+    Creates an order and its line items, decrementing stock for every
+    product in one atomic transaction (see crud.create_sales_order).
+    If anything fails partway, nothing is left half-applied.
+    """
+    line_items = [item.model_dump() for item in payload.items]
+    try:
+        return crud.create_sales_order(db, customer_id=payload.customer_id, line_items=line_items)
+    except InsufficientStockError as e:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
+    except NoResultFound:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="One or more products not found")
+    except IntegrityError:
+        # Most commonly: customer_id doesn't exist (FK violation).
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found")
+
+
+@router.patch("/{order_id}/status", response_model=SalesOrderOut)
+def update_order_status(order_id: int, payload: SalesOrderStatusUpdate, db: Session = Depends(get_db)):
+    order = crud.get_order(db, order_id)
+    if not order:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
+    return crud.update_order_status(db, order, payload.status)

@@ -29,6 +29,86 @@ def get_customer_by_email(db: Session, email: str) -> Customer | None:
     return db.query(Customer).filter(Customer.email == email).first()
 
 
+def list_products(db: Session, skip: int = 0, limit: int = 100) -> list[Product]:
+    return db.query(Product).order_by(Product.id).offset(skip).limit(limit).all()
+
+
+def get_product(db: Session, product_id: int) -> Product | None:
+    return db.query(Product).filter(Product.id == product_id).first()
+
+
+def create_product(db: Session, data: dict) -> Product:
+    product = Product(**data)
+    db.add(product)
+    db.commit()
+    db.refresh(product)
+    return product
+
+
+def update_product(db: Session, product: Product, data: dict) -> Product:
+    for field, value in data.items():
+        setattr(product, field, value)
+    db.commit()
+    db.refresh(product)
+    return product
+
+
+def delete_product(db: Session, product: Product) -> None:
+    db.delete(product)
+    db.commit()
+
+
+def list_customers(db: Session, skip: int = 0, limit: int = 100) -> list[Customer]:
+    return db.query(Customer).order_by(Customer.id).offset(skip).limit(limit).all()
+
+
+def get_customer(db: Session, customer_id: int) -> Customer | None:
+    return db.query(Customer).filter(Customer.id == customer_id).first()
+
+
+def create_customer(db: Session, data: dict) -> Customer:
+    customer = Customer(**data)
+    db.add(customer)
+    db.commit()
+    db.refresh(customer)
+    return customer
+
+
+def update_customer(db: Session, customer: Customer, data: dict) -> Customer:
+    for field, value in data.items():
+        setattr(customer, field, value)
+    db.commit()
+    db.refresh(customer)
+    return customer
+
+
+def delete_customer(db: Session, customer: Customer) -> None:
+    db.delete(customer)
+    db.commit()
+
+
+def list_orders(db: Session, skip: int = 0, limit: int = 100) -> list[SalesOrder]:
+    return db.query(SalesOrder).order_by(SalesOrder.id.desc()).offset(skip).limit(limit).all()
+
+
+def get_order(db: Session, order_id: int) -> SalesOrder | None:
+    return db.query(SalesOrder).filter(SalesOrder.id == order_id).first()
+
+
+def update_order_status(db: Session, order: SalesOrder, status: str) -> SalesOrder:
+    """
+    Plain status transition (e.g. PENDING -> APPROVED, or -> CANCELLED).
+    This does NOT touch stock_quantity - stock was already decremented at
+    order-creation time in create_sales_order(). Cancelling a completed
+    order and restocking it is a separate, deliberate operation left for a
+    later task rather than folded silently into a status PATCH.
+    """
+    order.status = status
+    db.commit()
+    db.refresh(order)
+    return order
+
+
 # ---------------------------------------------------------------------------
 # Writes that touch stock - these MUST run inside one explicit transaction
 # per Project Core Principle #4, so a half-applied order can never leave

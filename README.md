@@ -1,6 +1,10 @@
-# ERP Backend (Task 1: Database Schema & Models)
+# ERP Backend
 
 FastAPI + SQLAlchemy backend for the E-Commerce ERP System.
+
+**Completed so far:**
+- Task 1: Database schema & SQLAlchemy models
+- Task 2: REST CRUD endpoints for Products, Customers, and Sales Orders
 
 ## Project layout
 
@@ -17,7 +21,14 @@ erp-backend/
 │   │   ├── customer.py
 │   │   ├── sales_order.py
 │   │   └── order_item.py
-│   └── routers/           # empty for now - Task 2+ will add products.py, orders.py, etc.
+│   ├── schemas/           # Pydantic request/response models per resource
+│   │   ├── product.py
+│   │   ├── customer.py
+│   │   └── sales_order.py
+│   └── routers/           # FastAPI endpoint definitions per resource
+│       ├── products.py
+│       ├── customers.py
+│       └── orders.py
 ├── migrations/            # Alembic migration environment
 ├── requirements.txt
 ├── .env.example
@@ -57,6 +68,53 @@ constraints, same foreign keys and ON DELETE behavior.
    Visit `http://localhost:8000/docs` for the interactive Swagger UI, and
    `http://localhost:8000/health` for the health check.
 
+## API endpoints (Task 2)
+
+All routes are prefixed with `/api` and documented interactively at `/docs`.
+
+**Products** (`/api/products`)
+| Method | Path | Description |
+|---|---|---|
+| GET | `/` | List products (paginated: `?skip=&limit=`) |
+| GET | `/low-stock` | Products at or below `min_reorder_level` |
+| GET | `/{id}` | Get one product |
+| POST | `/` | Create a product |
+| PATCH | `/{id}` | Partially update a product |
+| DELETE | `/{id}` | Delete a product (blocked with 409 if it's on any order) |
+
+**Customers** (`/api/customers`)
+| Method | Path | Description |
+|---|---|---|
+| GET | `/` | List customers (paginated) |
+| GET | `/{id}` | Get one customer |
+| POST | `/` | Create a customer |
+| PATCH | `/{id}` | Partially update a customer |
+| DELETE | `/{id}` | Delete a customer (blocked with 409 if they have orders) |
+
+**Sales Orders** (`/api/orders`)
+| Method | Path | Description |
+|---|---|---|
+| GET | `/` | List orders, newest first (paginated) |
+| GET | `/{id}` | Get one order with its line items |
+| POST | `/` | Create an order - locks each product row, checks stock, decrements it, and computes the total, all in one transaction. Returns 409 if any item is oversold. |
+| PATCH | `/{id}/status` | Change order status (PENDING/APPROVED/CANCELLED/COMPLETED) |
+
+Example order creation request body:
+```json
+{
+  "customer_id": 1,
+  "items": [
+    { "product_id": 1, "quantity": 3 },
+    { "product_id": 2, "quantity": 1 }
+  ]
+}
+```
+
+This whole flow (create product → create customer → place order → confirm
+stock decremented → confirm overselling is rejected) was smoke-tested
+end-to-end with FastAPI's TestClient against a throwaway SQLite DB before
+this was committed.
+
 ## Why these models look the way they do
 
 - **`stock_quantity` and `total_amount` are never trusted blindly.**
@@ -92,9 +150,9 @@ alembic upgrade head
 - Render's free tier spins down after inactivity - the first request after
   idling can take ~30-50s to respond. That's expected, not a bug.
 
-## What's next (Task 2+)
+## What's next (Task 3+)
 
-- `app/routers/products.py`, `customers.py`, `orders.py`, `auth.py` - CRUD
-  endpoints on top of these models, registered in `main.py`.
-- Password hashing + JWT auth for the `users` table.
-- Pydantic schemas (request/response models) per resource.
+- `app/routers/auth.py` - password hashing + JWT login/register for the
+  `users` table, plus role-based route protection (ADMIN/SALES/INVENTORY).
+- React (Vite + TypeScript + Tailwind) frontend consuming these endpoints.
+- Deployment: push backend to Render, frontend to Vercel.
