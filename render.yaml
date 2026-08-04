@@ -1,0 +1,27 @@
+# Render Blueprint - lets you deploy the backend with "New > Blueprint" in
+# the Render dashboard instead of configuring each field by hand.
+# Docs: https://render.com/docs/blueprint-spec
+#
+# DATABASE_URL and JWT_SECRET_KEY are marked sync: false, meaning Render
+# will prompt you to enter them in the dashboard rather than storing them
+# in this file - never put real secrets in version control.
+services:
+  - type: web
+    name: erp-backend
+    runtime: python
+    plan: free
+    rootDir: .
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        value: http://localhost:5173
+        # Update this in the Render dashboard once your Vercel frontend
+        # URL is known, e.g. https://your-app.vercel.app
+      - key: PYTHON_VERSION
+        value: 3.12.3
