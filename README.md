@@ -7,6 +7,7 @@ FastAPI + SQLAlchemy backend for the E-Commerce ERP System.
 - Task 2: REST CRUD endpoints for Products, Customers, and Sales Orders
 - Task 3: JWT authentication + role-based access control
 - Task 4: React (Vite + TypeScript + Tailwind) frontend — see `frontend/README.md`
+- Task 5: Deployment config (Render + Vercel) & CI — see `DEPLOYMENT.md`
 
 This repo is a monorepo: this directory is the FastAPI backend, and
 `frontend/` is the React app that consumes it.
@@ -198,16 +199,14 @@ alembic upgrade head
 
 ## Deploying (free tier)
 
-- **Render:** New Web Service → connect this repo → build command
-  `pip install -r requirements.txt` → start command
-  `uvicorn app.main:app --host 0.0.0.0 --port $PORT`. Add `DATABASE_URL`,
-  `CORS_ORIGINS`, and `JWT_SECRET_KEY` as environment variables in the
-  Render dashboard (don't commit your real `.env`).
-- Render's free tier spins down after inactivity - the first request after
-  idling can take ~30-50s to respond. That's expected, not a bug.
+See [`DEPLOYMENT.md`](./DEPLOYMENT.md) for the full step-by-step guide
+covering Render (backend) + Vercel (frontend) + connecting CORS between
+them. Short version: this repo includes `render.yaml` for one-click
+Render Blueprint deployment, and `frontend/vercel.json` for Vercel.
 
 ## What's next
 
-- Deploy backend to Render and frontend to Vercel (both free tier)
+- Actually deploy following `DEPLOYMENT.md` (this repo has the config;
+  someone with Render/Vercel accounts needs to click through it)
 - Optional hardening: refresh tokens, password reset flow, rate limiting on `/login`
 - Pagination controls once product/customer/order lists grow past a single page
