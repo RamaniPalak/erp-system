@@ -52,10 +52,11 @@ constraints, same foreign keys and ON DELETE behavior.
 ## Setup
 
 1. **Create your database** on [Neon.tech](https://neon.tech) or
-   [Supabase](https://supabase.com) (both have a free tier) and run the
-   DDL script you already have to create the 5 tables. *(You don't need to
-   run it again if you already did - these models just describe that same
-   schema in Python.)*
+   [Supabase](https://supabase.com) (both have a free tier). You don't
+   need to run the DDL script by hand - after step 3 below, run
+   `alembic upgrade head` to create all 5 tables from the committed
+   migration. (If you already ran the DDL script yourself, that's fine
+   too - the schema is identical either way.)
 
 2. **Install dependencies:**
    ```bash
@@ -188,10 +189,23 @@ this was committed.
 
 ## Migrations (Alembic)
 
-The DDL script already created your tables directly, so you don't need to
-run a migration now. But going forward, once you change a model, generate
-and run a migration instead of hand-editing the database:
+The repo includes an initial migration
+(`migrations/versions/7aef4e987889_*.py`) that creates all 5 tables with
+the exact same columns, CHECK constraints, foreign keys, and ON DELETE
+behavior as the original DDL script - verified by generating it with
+`--autogenerate` against a real Postgres instance and then applying it
+end-to-end (register a user, log in, create a product) before committing.
 
+**To set up a fresh database** (Neon, Supabase, or anywhere else), point
+`DATABASE_URL` at it and run:
+```bash
+alembic upgrade head
+```
+This creates all 5 tables in one step - you do not need to run the
+original DDL script separately if you use this.
+
+**Going forward**, once you change a model, generate and run a new
+migration instead of hand-editing the database:
 ```bash
 alembic revision --autogenerate -m "describe your change"
 alembic upgrade head
