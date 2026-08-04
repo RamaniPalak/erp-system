@@ -6,6 +6,10 @@ FastAPI + SQLAlchemy backend for the E-Commerce ERP System.
 - Task 1: Database schema & SQLAlchemy models
 - Task 2: REST CRUD endpoints for Products, Customers, and Sales Orders
 - Task 3: JWT authentication + role-based access control
+- Task 4: React (Vite + TypeScript + Tailwind) frontend — see `frontend/README.md`
+
+This repo is a monorepo: this directory is the FastAPI backend, and
+`frontend/` is the React app that consumes it.
 
 ## Project layout
 
@@ -202,9 +206,8 @@ alembic upgrade head
 - Render's free tier spins down after inactivity - the first request after
   idling can take ~30-50s to respond. That's expected, not a bug.
 
-## What's next (Task 4+)
+## What's next
 
-- React (Vite + TypeScript + Tailwind) frontend consuming these endpoints,
-  including a login screen that stores the JWT and attaches it to requests.
-- Deployment: push backend to Render, frontend to Vercel.
-- Optional hardening: refresh tokens, password reset flow, rate limiting on `/login`.
+- Deploy backend to Render and frontend to Vercel (both free tier)
+- Optional hardening: refresh tokens, password reset flow, rate limiting on `/login`
+- Pagination controls once product/customer/order lists grow past a single page

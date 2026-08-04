@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+/*
+  Design system: "ops console" for a warehouse/sales team, not a marketing
+  site. Palette pulls from logistics signage - amber for attention/alerts,
+  steel blue for informational actions, warm paper background instead of
+  stark white or a gimmicky dark mode.
+*/
+@theme {
+  --font-display: "Space Grotesk", "Segoe UI", sans-serif;
+  --font-body: "Inter", "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --color-ink: #1c1f26;
+  --color-ink-soft: #4b4f58;
+  --color-paper: #f4f4f1;
+  --color-surface: #ffffff;
+  --color-line: #dbddd6;
+
+  --color-amber: #e2963a;
+  --color-amber-soft: #fbe8cf;
+  --color-steel: #35618f;
+  --color-steel-soft: #dde9f3;
+  --color-danger: #b8433a;
+  --color-danger-soft: #f6e0de;
+  --color-success: #3f7d58;
+  --color-success-soft: #e0ede4;
+  --color-pending: #8a8d85;
+  --color-pending-soft: #ececea;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-body);
+    color: var(--color-ink);
+    background-color: var(--color-paper);
+  }
+
+  /* Visible keyboard focus everywhere - never suppressed. */
+  :focus-visible {
+    outline: 2px solid var(--color-steel);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .sku-tag {
+    font-family: var(--font-mono);
+    letter-spacing: 0.03em;
+    border: 1px solid var(--color-line);
+    background: var(--color-surface);
+  }
+}
