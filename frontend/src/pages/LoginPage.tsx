@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate, useLocation, Navigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
+import { ApiClientError } from "@/api/client";
 import { TextInput, PrimaryButton, ErrorBanner } from "@/components/ui";
 
 export function LoginPage() {
@@ -24,8 +25,24 @@ export function LoginPage() {
     try {
       await login(email, password);
       navigate("/products", { replace: true });
-    } catch {
-      setError("Incorrect email or password.");
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        if (err.status === 401) {
+          setError("Incorrect email or password.");
+        } else {
+          // e.g. a 500, or a validation error - the real backend message
+          // is more useful here than a generic guess.
+          setError(err.message);
+        }
+      } else {
+        // fetch() itself threw (before a response even came back) - this
+        // is what a CORS block, a wrong VITE_API_URL, or the backend
+        // being down/asleep look like. Distinguishing this from "wrong
+        // password" is the whole point of this branch.
+        setError(
+          "Could not reach the server. Check your connection, or the backend may be temporarily unavailable."
+        );
+      }
     } finally {
       setSubmitting(false);
     }
