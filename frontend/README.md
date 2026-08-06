@@ -45,9 +45,11 @@ src/
 │   └── ui.tsx              # Field/TextInput/Button/EmptyState primitives
 ├── pages/
 │   ├── LoginPage.tsx
+│   ├── RegisterPage.tsx    # first-admin bootstrap flow (Task 7)
+│   ├── DashboardPage.tsx   # stat cards, orders-by-status, recent orders (Task 7)
 │   ├── ProductsPage.tsx
 │   ├── CustomersPage.tsx
-│   └── OrdersPage.tsx
+│   └── OrdersPage.tsx      # includes order-items editing for PENDING orders (Task 7)
 └── types/index.ts   # mirrors the backend's Pydantic schemas exactly
 ```
 

@@ -5,7 +5,9 @@ Routers (added in later tasks) should call these functions rather than
 writing raw queries inline - it keeps business logic out of the HTTP layer
 and in one place we can unit test.
 """
+from sqlalchemy import func
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.exc import NoResultFound
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.models import Product, Customer, SalesOrder, OrderItem, User
@@ -32,6 +34,11 @@ def get_customer_by_email(db: Session, email: str) -> Customer | None:
 
 def get_user_by_email(db: Session, email: str) -> User | None:
     return db.query(User).filter(User.email == email).first()
+
+
+def admin_exists(db: Session) -> bool:
+    """Used to gate self-registration as ADMIN - see routers/auth.py."""
+    return db.query(User).filter(User.role == "ADMIN").first() is not None
 
 
 def create_user(db: Session, full_name: str, email: str, password: str, role: str) -> User:
@@ -128,6 +135,108 @@ def update_order_status(db: Session, order: SalesOrder, status: str) -> SalesOrd
     db.commit()
     db.refresh(order)
     return order
+
+
+def update_order_items(db: Session, order: SalesOrder, line_items: list[dict]) -> SalesOrder:
+    """
+    Replaces an order's line items entirely and reconciles stock: adds
+    back everything the order previously held, then re-applies the new
+    quantities - all inside one transaction with row locks, the same
+    pattern as create_sales_order(). Only allowed while an order is
+    PENDING (enforced by the router) so we never have to unwind stock on
+    an order that's already been approved/completed elsewhere.
+    """
+    try:
+        # Lock every product touched by either the old or new item set so
+        # concurrent edits/orders can't interleave with this reconciliation.
+        old_product_ids = {item.product_id for item in order.items}
+        new_product_ids = {item["product_id"] for item in line_items}
+        all_ids = old_product_ids | new_product_ids
+        locked_products = {
+            p.id: p
+            for p in db.query(Product).filter(Product.id.in_(all_ids)).with_for_update().all()
+        }
+
+        # Give back the stock the order currently holds.
+        for item in order.items:
+            locked_products[item.product_id].stock_quantity += item.quantity
+
+        # Remove the old line items outright - cascade is configured on
+        # the relationship, but we're replacing them, not just clearing
+        # the order, so delete explicitly.
+        for item in list(order.items):
+            db.delete(item)
+        db.flush()
+
+        # Re-apply the new items against the now-restored stock.
+        total = 0
+        for item in line_items:
+            product = locked_products.get(item["product_id"])
+            if product is None:
+                raise NoResultFound(f"Product {item['product_id']} not found")
+            if product.stock_quantity < item["quantity"]:
+                raise InsufficientStockError(
+                    f"Only {product.stock_quantity} left of {product.sku}, "
+                    f"requested {item['quantity']}"
+                )
+            subtotal = product.price * item["quantity"]
+            db.add(
+                OrderItem(
+                    order_id=order.id,
+                    product_id=product.id,
+                    quantity=item["quantity"],
+                    unit_price=product.price,
+                    subtotal=subtotal,
+                )
+            )
+            product.stock_quantity -= item["quantity"]
+            total += subtotal
+
+        order.total_amount = total
+        db.commit()
+        db.refresh(order)
+        return order
+
+    except (InsufficientStockError, SQLAlchemyError):
+        db.rollback()
+        raise
+
+
+def get_dashboard_summary(db: Session) -> dict:
+    """
+    One aggregate read for the dashboard page: counts and a revenue total,
+    computed with SQL aggregates rather than pulling every row into Python.
+    """
+    total_products = db.query(func.count(Product.id)).scalar()
+    total_customers = db.query(func.count(Customer.id)).scalar()
+    total_orders = db.query(func.count(SalesOrder.id)).scalar()
+    low_stock_count = (
+        db.query(func.count(Product.id))
+        .filter(Product.stock_quantity <= Product.min_reorder_level)
+        .scalar()
+    )
+
+    status_rows = db.query(SalesOrder.status, func.count(SalesOrder.id)).group_by(SalesOrder.status).all()
+    orders_by_status = {status: 0 for status in ("PENDING", "APPROVED", "CANCELLED", "COMPLETED")}
+    orders_by_status.update({status: count for status, count in status_rows})
+
+    completed_revenue = (
+        db.query(func.coalesce(func.sum(SalesOrder.total_amount), 0))
+        .filter(SalesOrder.status == "COMPLETED")
+        .scalar()
+    )
+
+    recent_orders = db.query(SalesOrder).order_by(SalesOrder.id.desc()).limit(5).all()
+
+    return {
+        "total_products": total_products,
+        "total_customers": total_customers,
+        "total_orders": total_orders,
+        "low_stock_count": low_stock_count,
+        "orders_by_status": orders_by_status,
+        "completed_revenue": completed_revenue,
+        "recent_orders": recent_orders,
+    }
 
 
 # ---------------------------------------------------------------------------

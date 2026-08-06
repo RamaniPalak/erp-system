@@ -13,8 +13,24 @@ from app.models.user import User
 router = APIRouter()
 
 
+@router.get("/admin-exists")
+def check_admin_exists(db: Session = Depends(get_db)):
+    """Public, read-only - lets the frontend hide the ADMIN option on the
+    signup form once the first admin has already been created."""
+    return {"admin_exists": crud.admin_exists(db)}
+
+
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 def register(payload: UserCreate, db: Session = Depends(get_db)):
+    # Anyone can self-register, but only as the very first ADMIN account -
+    # once one exists, further self-registration is capped at SALES/
+    # INVENTORY. Additional admins have to be created by an existing admin
+    # (not yet a separate endpoint - see README "What's next").
+    if payload.role == "ADMIN" and crud.admin_exists(db):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="An admin account already exists. Ask an existing admin to grant admin access.",
+        )
     try:
         return crud.create_user(
             db,

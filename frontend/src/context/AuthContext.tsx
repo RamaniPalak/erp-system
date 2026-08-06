@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { setAuthToken } from "@/api/client";
-import { login as loginRequest, fetchCurrentUser } from "@/api/auth";
+import { login as loginRequest, register as registerRequest, fetchCurrentUser } from "@/api/auth";
 import type { User } from "@/types";
+import type { RegisterInput } from "@/api/auth";
 
 const STORAGE_KEY = "erp_token";
 
@@ -10,6 +11,7 @@ interface AuthContextValue {
   token: string | null;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  register: (input: RegisterInput) => Promise<void>;
   logout: () => void;
 }
 
@@ -48,6 +50,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(access_token);
   }
 
+  async function register(input: RegisterInput) {
+    await registerRequest(input);
+    // Registration doesn't return a token, so log in right after with the
+    // same credentials rather than making the user type them twice.
+    await login(input.email, input.password);
+  }
+
   function logout() {
     localStorage.removeItem(STORAGE_KEY);
     setToken(null);
@@ -55,7 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, token, isLoading, login, logout }}>
+    <AuthContext.Provider value={{ user, token, isLoading, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   );

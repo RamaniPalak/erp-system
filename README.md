@@ -8,6 +8,8 @@ FastAPI + SQLAlchemy backend for the E-Commerce ERP System.
 - Task 3: JWT authentication + role-based access control
 - Task 4: React (Vite + TypeScript + Tailwind) frontend — see `frontend/README.md`
 - Task 5: Deployment config (Render + Vercel) & CI — see `DEPLOYMENT.md`
+- Task 6: Initial Alembic migration for real database setup
+- Task 7: First-admin signup flow, order-items editing, dashboard summary
 
 This repo is a monorepo: this directory is the FastAPI backend, and
 `frontend/` is the React app that consumes it.
@@ -155,7 +157,26 @@ All routes are prefixed with `/api` and documented interactively at `/docs`.
 | GET | `/` | List orders, newest first (paginated) |
 | GET | `/{id}` | Get one order with its line items |
 | POST | `/` | Create an order - locks each product row, checks stock, decrements it, and computes the total, all in one transaction. Returns 409 if any item is oversold. |
+| PUT | `/{id}/items` | Replace an order's line items. Reconciles stock (returns old quantities, re-applies new ones) in one transaction. Only allowed while `status` is `PENDING` - returns 409 otherwise. |
 | PATCH | `/{id}/status` | Change order status (PENDING/APPROVED/CANCELLED/COMPLETED) |
+
+**Dashboard** (`/api/dashboard`)
+| Method | Path | Description |
+|---|---|---|
+| GET | `/summary` | Aggregate counts (products/customers/orders/low-stock), orders grouped by status, total revenue from COMPLETED orders, and the 5 most recent orders. Any logged-in role can view it - it's read-only. |
+
+**Auth additions (Task 7):**
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/auth/admin-exists` | Public. Returns `{"admin_exists": bool}` - lets a signup form know whether to offer the ADMIN role. |
+
+Self-registering as `ADMIN` via `POST /api/auth/register` is only allowed
+while no admin account exists yet (checked server-side, not just hidden
+in the UI) - this gives you a "first admin" bootstrap flow without an
+open door to unlimited self-service admin accounts. Once one admin
+exists, further `role: "ADMIN"` registration attempts get a 403.
+Creating *additional* admins after that isn't implemented yet - see
+What's next.
 
 Example order creation request body:
 ```json
@@ -222,5 +243,11 @@ Render Blueprint deployment, and `frontend/vercel.json` for Vercel.
 
 - Actually deploy following `DEPLOYMENT.md` (this repo has the config;
   someone with Render/Vercel accounts needs to click through it)
+- Let existing admins create additional admin accounts (currently only
+  the very first admin can self-register - see Task 7 auth notes above)
 - Optional hardening: refresh tokens, password reset flow, rate limiting on `/login`
 - Pagination controls once product/customer/order lists grow past a single page
+- Purchase orders / stock-in flow - right now stock only ever decreases
+  via sales orders, there's no way to receive new inventory
+- Automated test suite (pytest/vitest) - all verification so far has been
+  manual smoke testing against a real local Postgres instance per task
