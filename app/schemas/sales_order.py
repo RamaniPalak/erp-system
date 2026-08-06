@@ -28,6 +28,10 @@ class SalesOrderCreate(BaseModel):
     items: list[OrderItemCreate] = Field(..., min_length=1)
 
 
+class SalesOrderItemsUpdate(BaseModel):
+    items: list[OrderItemCreate] = Field(..., min_length=1)
+
+
 class SalesOrderStatusUpdate(BaseModel):
     status: OrderStatus
 

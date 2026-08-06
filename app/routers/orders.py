@@ -7,7 +7,12 @@ from app.database import get_db
 from app import crud
 from app.crud import InsufficientStockError
 from app.dependencies import require_role
-from app.schemas.sales_order import SalesOrderCreate, SalesOrderStatusUpdate, SalesOrderOut
+from app.schemas.sales_order import (
+    SalesOrderCreate,
+    SalesOrderStatusUpdate,
+    SalesOrderItemsUpdate,
+    SalesOrderOut,
+)
 
 router = APIRouter()
 
@@ -45,6 +50,34 @@ def create_order(payload: SalesOrderCreate, db: Session = Depends(get_db), _=Dep
     except IntegrityError:
         # Most commonly: customer_id doesn't exist (FK violation).
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found")
+
+
+@router.put("/{order_id}/items", response_model=SalesOrderOut)
+def update_order_items(
+    order_id: int, payload: SalesOrderItemsUpdate, db: Session = Depends(get_db), _=Depends(place_orders)
+):
+    """
+    Replaces an order's line items. Only allowed while the order is still
+    PENDING - once it's APPROVED or further along, other parts of the
+    business (fulfillment, invoicing) may already be relying on the
+    original items, so editing is deliberately not offered past that point.
+    """
+    order = crud.get_order(db, order_id)
+    if not order:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
+    if order.status != "PENDING":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot edit items on an order with status {order.status} (only PENDING orders can be edited)",
+        )
+
+    line_items = [item.model_dump() for item in payload.items]
+    try:
+        return crud.update_order_items(db, order, line_items)
+    except InsufficientStockError as e:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
+    except NoResultFound:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="One or more products not found")
 
 
 @router.patch("/{order_id}/status", response_model=SalesOrderOut)

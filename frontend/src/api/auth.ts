@@ -27,3 +27,7 @@ export interface RegisterInput {
 export function register(input: RegisterInput) {
   return api.post<User>("/api/auth/register", input);
 }
+
+export function checkAdminExists() {
+  return api.get<{ admin_exists: boolean }>("/api/auth/admin-exists");
+}

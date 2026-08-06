@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate, useLocation, Navigate } from "react-router-dom";
+import { useNavigate, useLocation, Navigate, Link } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { ApiClientError } from "@/api/client";
 import { TextInput, PrimaryButton, ErrorBanner } from "@/components/ui";
@@ -14,7 +14,7 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
 
   if (!isLoading && token) {
-    const from = (location.state as { from?: string } | null)?.from ?? "/products";
+    const from = (location.state as { from?: string } | null)?.from ?? "/dashboard";
     return <Navigate to={from} replace />;
   }
 
@@ -24,7 +24,7 @@ export function LoginPage() {
     setSubmitting(true);
     try {
       await login(email, password);
-      navigate("/products", { replace: true });
+      navigate("/dashboard", { replace: true });
     } catch (err) {
       if (err instanceof ApiClientError) {
         if (err.status === 401) {
@@ -90,6 +90,13 @@ export function LoginPage() {
           <PrimaryButton type="submit" disabled={submitting} className="w-full">
             {submitting ? "Signing in…" : "Sign in"}
           </PrimaryButton>
+
+          <p className="mt-4 text-center text-sm text-[var(--color-ink-soft)]">
+            Don't have an account?{" "}
+            <Link to="/register" className="font-medium text-[var(--color-steel)] hover:underline">
+              Create one
+            </Link>
+          </p>
         </form>
       </div>
     </div>

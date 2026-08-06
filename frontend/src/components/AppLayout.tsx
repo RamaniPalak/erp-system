@@ -2,10 +2,22 @@ import { NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 
 const NAV_ITEMS = [
+  { to: "/dashboard", label: "Dashboard", icon: DashboardIcon },
   { to: "/products", label: "Products", icon: BoxIcon },
   { to: "/customers", label: "Customers", icon: UsersIcon },
   { to: "/orders", label: "Orders", icon: ClipboardIcon },
 ];
+
+function DashboardIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className}>
+      <rect x="3.5" y="3.5" width="7" height="7" rx="1.2" stroke="currentColor" strokeWidth="1.6" />
+      <rect x="13.5" y="3.5" width="7" height="4.5" rx="1.2" stroke="currentColor" strokeWidth="1.6" />
+      <rect x="13.5" y="10.5" width="7" height="10" rx="1.2" stroke="currentColor" strokeWidth="1.6" />
+      <rect x="3.5" y="13" width="7" height="7.5" rx="1.2" stroke="currentColor" strokeWidth="1.6" />
+    </svg>
+  );
+}
 
 function BoxIcon({ className }: { className?: string }) {
   return (

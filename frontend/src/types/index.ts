@@ -73,6 +73,16 @@ export interface SalesOrderInput {
   items: OrderItemInput[];
 }
 
+export interface DashboardSummary {
+  total_products: number;
+  total_customers: number;
+  total_orders: number;
+  low_stock_count: number;
+  orders_by_status: Record<OrderStatus, number>;
+  completed_revenue: string;
+  recent_orders: SalesOrder[];
+}
+
 export interface ApiError {
   detail: string;
 }

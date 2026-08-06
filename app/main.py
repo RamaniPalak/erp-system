@@ -7,7 +7,7 @@ from app.config import settings
 # has a side effect (populating metadata) even though nothing below
 # references the names directly - do not remove it.
 from app import models  # noqa: F401
-from app.routers import products, customers, orders, auth
+from app.routers import products, customers, orders, auth, dashboard
 
 app = FastAPI(
     title="ERP System API",
@@ -36,6 +36,7 @@ def health_check():
 
 
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
+app.include_router(dashboard.router, prefix="/api/dashboard", tags=["dashboard"])
 app.include_router(products.router, prefix="/api/products", tags=["products"])
 app.include_router(customers.router, prefix="/api/customers", tags=["customers"])
 app.include_router(orders.router, prefix="/api/orders", tags=["orders"])
