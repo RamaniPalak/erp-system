@@ -16,8 +16,8 @@ from app.schemas.sales_order import (
 
 router = APIRouter()
 
-place_orders = require_role("ADMIN", "SALES")
-update_order_status_role = require_role("ADMIN", "SALES", "INVENTORY")
+place_orders = require_role("ADMIN", "SUPER_ADMIN", "SALES")
+update_order_status_role = require_role("ADMIN", "SUPER_ADMIN", "SALES", "INVENTORY")
 
 
 @router.get("/", response_model=list[SalesOrderOut])

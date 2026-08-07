@@ -10,6 +10,7 @@ FastAPI + SQLAlchemy backend for the E-Commerce ERP System.
 - Task 5: Deployment config (Render + Vercel) & CI — see `DEPLOYMENT.md`
 - Task 6: Initial Alembic migration for real database setup
 - Task 7: First-admin signup flow, order-items editing, dashboard summary
+- Task 8: SUPER_ADMIN/ADMIN role hierarchy + user management (promote/demote)
 
 This repo is a monorepo: this directory is the FastAPI backend, and
 `frontend/` is the React app that consumes it.
@@ -83,29 +84,43 @@ constraints, same foreign keys and ON DELETE behavior.
    Visit `http://localhost:8000/docs` for the interactive Swagger UI, and
    `http://localhost:8000/health` for the health check.
 
-## Authentication & roles (Task 3)
+## Authentication & roles (Task 3, hierarchy added Task 8)
 
 Auth uses JWT bearer tokens. Passwords are hashed with bcrypt - the
 plaintext password is never stored, and `password_hash` is never returned
 by any endpoint.
 
+**Role hierarchy:** `SUPER_ADMIN > ADMIN > SALES / INVENTORY`. Role
+elevation is never self-service past the very first account - see below.
+
 **Auth endpoints** (`/api/auth`)
 | Method | Path | Description |
 |---|---|---|
-| POST | `/register` | Create a user account (`full_name`, `email`, `password`, `role`) |
+| GET | `/bootstrap-status` | Public. `{"is_first_user": bool}` - true only before any account exists. |
+| POST | `/register` | Create a user account. If no account exists yet, this becomes the founding `SUPER_ADMIN` regardless of the requested role. Otherwise, `role` is capped at `SALES`/`INVENTORY` - requesting `ADMIN` or `SUPER_ADMIN` here returns 403. |
 | POST | `/login` | Exchange email+password for a JWT. Body is form-encoded: `username=<email>&password=<password>` (standard OAuth2 password flow, so the `/docs` "Authorize" button works out of the box) |
 | GET | `/me` | Return the currently authenticated user |
+
+**User management endpoints** (`/api/users`) - this is how accounts
+actually get promoted to ADMIN/SUPER_ADMIN, since the signup form can't:
+| Method | Path | Description |
+|---|---|---|
+| GET | `/` | List every user. Requires ADMIN or SUPER_ADMIN. |
+| PATCH | `/{id}/role` | Change a user's role. An `ADMIN` may only reassign between `SALES`/`INVENTORY` - touching anything at `ADMIN` level or above (as the new role, or by editing an existing admin) requires `SUPER_ADMIN` and returns 403 otherwise. The last remaining `SUPER_ADMIN` cannot be demoted (409) - there must always be at least one. |
 
 Send the token on subsequent requests as `Authorization: Bearer <token>`.
 
 **Role permissions:**
-| Action | ADMIN | SALES | INVENTORY |
-|---|---|---|---|
-| Read products/customers/orders | ✅ (no auth required) | ✅ | ✅ |
-| Create/update/delete products | ✅ | ❌ | ✅ |
-| Create/update/delete customers | ✅ | ✅ | ❌ |
-| Create orders | ✅ | ✅ | ❌ |
-| Update order status | ✅ | ✅ | ✅ |
+| Action | SUPER_ADMIN | ADMIN | SALES | INVENTORY |
+|---|---|---|---|---|
+| Read products/customers/orders | ✅ (no auth required) | ✅ | ✅ | ✅ |
+| Create/update/delete products | ✅ | ✅ | ❌ | ✅ |
+| Create/update/delete customers | ✅ | ✅ | ✅ | ❌ |
+| Create orders / edit order items | ✅ | ✅ | ✅ | ❌ |
+| Update order status | ✅ | ✅ | ✅ | ✅ |
+| View dashboard | ✅ | ✅ | ✅ | ✅ |
+| List users, reassign SALES/INVENTORY | ✅ | ✅ | ❌ | ❌ |
+| Grant/revoke ADMIN or SUPER_ADMIN | ✅ | ❌ | ❌ | ❌ |
 
 GET endpoints across products/customers/orders remain open to any caller
 (no token required) since browsing the catalog is a read-only operation.
@@ -123,10 +138,12 @@ curl -X POST http://localhost:8000/api/products/ \
   -d '{"sku":"SKU-001","name":"Widget","price":"9.99","stock_quantity":10}'
 ```
 
-This whole flow - register two users with different roles, log in, confirm
-wrong password is rejected, confirm role enforcement (SALES blocked from
-creating a product with 403, ADMIN allowed), and confirm reads stay public
-- was smoke-tested end-to-end before this was committed.
+This whole flow was smoke-tested end-to-end (against a real local
+Postgres instance, not just SQLite) before being committed: bootstrap the
+founding SUPER_ADMIN, confirm a second signup can't self-grant ADMIN,
+promote a SALES user to ADMIN, confirm that new ADMIN still can't grant
+SUPER_ADMIN, confirm a plain ADMIN can still reassign SALES↔INVENTORY,
+and confirm the last SUPER_ADMIN can't be demoted.
 
 ## API endpoints (Task 2)
 
@@ -243,8 +260,6 @@ Render Blueprint deployment, and `frontend/vercel.json` for Vercel.
 
 - Actually deploy following `DEPLOYMENT.md` (this repo has the config;
   someone with Render/Vercel accounts needs to click through it)
-- Let existing admins create additional admin accounts (currently only
-  the very first admin can self-register - see Task 7 auth notes above)
 - Optional hardening: refresh tokens, password reset flow, rate limiting on `/login`
 - Pagination controls once product/customer/order lists grow past a single page
 - Purchase orders / stock-in flow - right now stock only ever decreases

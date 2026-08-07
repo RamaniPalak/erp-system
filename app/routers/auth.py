@@ -13,31 +13,44 @@ from app.models.user import User
 router = APIRouter()
 
 
-@router.get("/admin-exists")
-def check_admin_exists(db: Session = Depends(get_db)):
-    """Public, read-only - lets the frontend hide the ADMIN option on the
-    signup form once the first admin has already been created."""
-    return {"admin_exists": crud.admin_exists(db)}
+@router.get("/bootstrap-status")
+def bootstrap_status(db: Session = Depends(get_db)):
+    """Public, read-only - lets the signup form know whether this is the
+    very first account being created (in which case it becomes the
+    founding SUPER_ADMIN automatically) or a normal signup (capped at
+    SALES/INVENTORY)."""
+    return {"is_first_user": not crud.any_user_exists(db)}
 
 
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 def register(payload: UserCreate, db: Session = Depends(get_db)):
-    # Anyone can self-register, but only as the very first ADMIN account -
-    # once one exists, further self-registration is capped at SALES/
-    # INVENTORY. Additional admins have to be created by an existing admin
-    # (not yet a separate endpoint - see README "What's next").
-    if payload.role == "ADMIN" and crud.admin_exists(db):
+    """
+    Role elevation is never self-service past the very first account:
+      - If no user exists yet at all, this registration becomes the
+        founding SUPER_ADMIN, regardless of what role was requested -
+        there has to be exactly one way to create the first account, and
+        it can't depend on the client's honesty.
+      - Otherwise, self-registration is capped at SALES/INVENTORY.
+        Granting ADMIN or SUPER_ADMIN afterward requires an existing
+        admin/super-admin to do it via PATCH /api/users/{id}/role.
+    """
+    if not crud.any_user_exists(db):
+        role = "SUPER_ADMIN"
+    elif payload.role in ("ADMIN", "SUPER_ADMIN"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="An admin account already exists. Ask an existing admin to grant admin access.",
+            detail="Self-registration can't grant admin access. Ask an existing admin to promote your account after you sign up.",
         )
+    else:
+        role = payload.role
+
     try:
         return crud.create_user(
             db,
             full_name=payload.full_name,
             email=payload.email,
             password=payload.password,
-            role=payload.role,
+            role=role,
         )
     except IntegrityError:
         db.rollback()
