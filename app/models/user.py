@@ -18,7 +18,7 @@ class User(Base):
     created_at = Column(TIMESTAMP, server_default=func.now())
 
     __table_args__ = (
-        CheckConstraint("role IN ('ADMIN', 'SALES', 'INVENTORY')", name="ck_users_role"),
+        CheckConstraint("role IN ('SUPER_ADMIN', 'ADMIN', 'SALES', 'INVENTORY')", name="ck_users_role"),
     )
 
     def __repr__(self) -> str:

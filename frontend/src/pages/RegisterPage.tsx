@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, Navigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
-import { checkAdminExists } from "@/api/auth";
+import { checkBootstrapStatus } from "@/api/auth";
 import { ApiClientError } from "@/api/client";
 import type { UserRole } from "@/types";
 import { TextInput, PrimaryButton, ErrorBanner } from "@/components/ui";
@@ -13,18 +13,20 @@ export function RegisterPage() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<UserRole>("SALES");
-  const [adminExists, setAdminExists] = useState<boolean | null>(null);
+  // Only ever SALES or INVENTORY here - ADMIN/SUPER_ADMIN can never be
+  // self-selected. The very first account becomes SUPER_ADMIN
+  // automatically (the backend overrides whatever role is sent), and
+  // every account after that has to be promoted by an existing admin via
+  // the Users page, not granted through this form.
+  const [role, setRole] = useState<Exclude<UserRole, "ADMIN" | "SUPER_ADMIN">>("SALES");
+  const [isFirstUser, setIsFirstUser] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    checkAdminExists()
-      .then(({ admin_exists }) => setAdminExists(admin_exists))
-      // If this check fails for some reason, default to the safe
-      // assumption (an admin exists) so we don't offer the ADMIN option
-      // when we can't actually confirm the backend will accept it.
-      .catch(() => setAdminExists(true));
+    checkBootstrapStatus()
+      .then(({ is_first_user }) => setIsFirstUser(is_first_user))
+      .catch(() => setIsFirstUser(false));
   }, []);
 
   if (!isLoading && token) {
@@ -57,7 +59,7 @@ export function RegisterPage() {
             Ledger<span className="text-[var(--color-amber)]">Yard</span>
           </span>
           <p className="mt-1 text-sm text-[var(--color-ink-soft)]">
-            {adminExists === false ? "Create the first account (admin)" : "Create an account"}
+            {isFirstUser ? "Create the founding account" : "Create an account"}
           </p>
         </div>
 
@@ -67,11 +69,12 @@ export function RegisterPage() {
         >
           {error && <ErrorBanner message={error} />}
 
-          {adminExists === false && (
+          {isFirstUser && (
             <div className="mb-4 rounded-md bg-[var(--color-amber-soft)] px-3 py-2 text-sm text-[var(--color-ink)]">
-              No admin account exists yet - this signup will become the
-              first ADMIN. Everyone who registers after you will default
-              to a regular role.
+              No accounts exist yet - this signup becomes the founding{" "}
+              <strong>Super Admin</strong>. Everyone who signs up after you
+              starts as Sales or Inventory; you can promote them from the
+              Users page once you're in.
             </div>
           )}
 
@@ -109,21 +112,25 @@ export function RegisterPage() {
             />
           </label>
 
-          <label className="mb-5 block text-sm">
-            <span className="mb-1 block font-medium text-[var(--color-ink-soft)]">Role</span>
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value as UserRole)}
-              className="w-full rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-3 py-2 text-sm"
-            >
-              <option value="SALES">Sales</option>
-              <option value="INVENTORY">Inventory</option>
-              {/* Only offered while no admin exists yet - the backend
-                  enforces this too, this just avoids a confusing 403
-                  after the user has already filled out the form. */}
-              {adminExists === false && <option value="ADMIN">Admin</option>}
-            </select>
-          </label>
+          {/* Hidden entirely for the founding user - their role is forced
+              to SUPER_ADMIN server-side no matter what's sent, so showing
+              a dropdown here would just be confusing. */}
+          {isFirstUser === false && (
+            <label className="mb-5 block text-sm">
+              <span className="mb-1 block font-medium text-[var(--color-ink-soft)]">Role</span>
+              <select
+                value={role}
+                onChange={(e) => setRole(e.target.value as typeof role)}
+                className="w-full rounded-md border border-[var(--color-line)] bg-[var(--color-surface)] px-3 py-2 text-sm"
+              >
+                <option value="SALES">Sales</option>
+                <option value="INVENTORY">Inventory</option>
+              </select>
+              <span className="mt-1 block text-xs text-[var(--color-ink-soft)]">
+                An admin can grant you elevated access later if needed.
+              </span>
+            </label>
+          )}
 
           <PrimaryButton type="submit" disabled={submitting} className="w-full">
             {submitting ? "Creating account…" : "Create account"}

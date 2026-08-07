@@ -36,9 +36,32 @@ def get_user_by_email(db: Session, email: str) -> User | None:
     return db.query(User).filter(User.email == email).first()
 
 
-def admin_exists(db: Session) -> bool:
-    """Used to gate self-registration as ADMIN - see routers/auth.py."""
-    return db.query(User).filter(User.role == "ADMIN").first() is not None
+def any_user_exists(db: Session) -> bool:
+    """Used to bootstrap the very first account as SUPER_ADMIN - see
+    routers/auth.py. Deliberately checks for ANY user, not just admins:
+    the first person to ever register becomes the founding super-admin,
+    full stop, rather than letting anyone claim admin later by being the
+    first to pick that role."""
+    return db.query(User).first() is not None
+
+
+def list_users(db: Session) -> list[User]:
+    return db.query(User).order_by(User.id).all()
+
+
+def get_user(db: Session, user_id: int) -> User | None:
+    return db.query(User).filter(User.id == user_id).first()
+
+
+def count_super_admins(db: Session) -> int:
+    return db.query(User).filter(User.role == "SUPER_ADMIN").count()
+
+
+def update_user_role(db: Session, user: User, role: str) -> User:
+    user.role = role
+    db.commit()
+    db.refresh(user)
+    return user
 
 
 def create_user(db: Session, full_name: str, email: str, password: str, role: str) -> User:

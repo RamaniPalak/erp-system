@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field, ConfigDict
 
-UserRole = Literal["ADMIN", "SALES", "INVENTORY"]
+UserRole = Literal["SUPER_ADMIN", "ADMIN", "SALES", "INVENTORY"]
 
 
 class UserCreate(BaseModel):
@@ -26,3 +26,7 @@ class UserOut(BaseModel):
 class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"
+
+
+class UserRoleUpdate(BaseModel):
+    role: UserRole

@@ -31,7 +31,7 @@ jobs:
           python3 -c "
           from app.main import app
           schema = app.openapi()
-          expected_prefixes = ['/api/auth', '/api/products', '/api/customers', '/api/orders', '/api/dashboard']
+          expected_prefixes = ['/api/auth', '/api/products', '/api/customers', '/api/orders', '/api/dashboard', '/api/users']
           paths = list(schema['paths'].keys())
           for prefix in expected_prefixes:
               assert any(p.startswith(prefix) for p in paths), f'Missing routes under {prefix}'

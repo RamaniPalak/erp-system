@@ -13,7 +13,7 @@ router = APIRouter()
 # ADMIN roles. Reading the catalog (GET routes below) stays open to any
 # authenticated-or-not caller, since SALES staff and the storefront both
 # need to browse products.
-manage_inventory = require_role("ADMIN", "INVENTORY")
+manage_inventory = require_role("ADMIN", "SUPER_ADMIN", "INVENTORY")
 
 
 @router.get("/", response_model=list[ProductOut])

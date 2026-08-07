@@ -28,6 +28,6 @@ export function register(input: RegisterInput) {
   return api.post<User>("/api/auth/register", input);
 }
 
-export function checkAdminExists() {
-  return api.get<{ admin_exists: boolean }>("/api/auth/admin-exists");
+export function checkBootstrapStatus() {
+  return api.get<{ is_first_user: boolean }>("/api/auth/bootstrap-status");
 }

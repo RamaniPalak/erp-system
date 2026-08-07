@@ -9,7 +9,7 @@ from app.schemas.customer import CustomerCreate, CustomerUpdate, CustomerOut
 
 router = APIRouter()
 
-manage_customers = require_role("ADMIN", "SALES")
+manage_customers = require_role("ADMIN", "SUPER_ADMIN", "SALES")
 
 
 @router.get("/", response_model=list[CustomerOut])
