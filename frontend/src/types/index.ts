@@ -5,6 +5,7 @@ export interface User {
   full_name: string;
   email: string;
   role: UserRole;
+  created_by_id: number | null;
   created_at: string;
 }
 
