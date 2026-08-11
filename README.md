@@ -11,6 +11,7 @@ FastAPI + SQLAlchemy backend for the E-Commerce ERP System.
 - Task 6: Initial Alembic migration for real database setup
 - Task 7: First-admin signup flow, order-items editing, dashboard summary
 - Task 8: SUPER_ADMIN/ADMIN role hierarchy + user management (promote/demote)
+- Task 9: Admins create users directly + "created by" attribution
 
 This repo is a monorepo: this directory is the FastAPI backend, and
 `frontend/` is the React app that consumes it.
@@ -105,7 +106,8 @@ elevation is never self-service past the very first account - see below.
 actually get promoted to ADMIN/SUPER_ADMIN, since the signup form can't:
 | Method | Path | Description |
 |---|---|---|
-| GET | `/` | List every user. Requires ADMIN or SUPER_ADMIN. |
+| GET | `/` | List every user, including `created_by_id` (who created them - null for self-registered/founding accounts). Requires ADMIN or SUPER_ADMIN. |
+| POST | `/` | Create a user account directly (no self-registration needed). Same hierarchy rule as the PATCH below: an `ADMIN` can only create `SALES`/`INVENTORY` accounts; creating `ADMIN`/`SUPER_ADMIN` requires `SUPER_ADMIN` (403 otherwise). The created account's `created_by_id` is set to the acting admin, so you can see who brought in whom. |
 | PATCH | `/{id}/role` | Change a user's role. An `ADMIN` may only reassign between `SALES`/`INVENTORY` - touching anything at `ADMIN` level or above (as the new role, or by editing an existing admin) requires `SUPER_ADMIN` and returns 403 otherwise. The last remaining `SUPER_ADMIN` cannot be demoted (409) - there must always be at least one. |
 
 Send the token on subsequent requests as `Authorization: Bearer <token>`.

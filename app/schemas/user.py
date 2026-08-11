@@ -20,7 +20,20 @@ class UserOut(BaseModel):
     full_name: str
     email: EmailStr
     role: UserRole
+    created_by_id: int | None
     created_at: datetime
+
+
+class UserCreateByAdmin(BaseModel):
+    """What an ADMIN/SUPER_ADMIN sends to create a user directly, instead
+    of waiting for that person to self-register. Same shape as
+    UserCreate, but kept as a separate schema since the role field here is
+    validated against the *creator's* authority in the router, not capped
+    at SALES/INVENTORY the way public self-registration is."""
+    full_name: str = Field(..., max_length=100)
+    email: EmailStr
+    password: str = Field(..., min_length=8)
+    role: UserRole = "SALES"
 
 
 class Token(BaseModel):

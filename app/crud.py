@@ -64,15 +64,22 @@ def update_user_role(db: Session, user: User, role: str) -> User:
     return user
 
 
-def create_user(db: Session, full_name: str, email: str, password: str, role: str) -> User:
+def create_user(
+    db: Session, full_name: str, email: str, password: str, role: str, created_by_id: int | None = None
+) -> User:
     """Hashes the password before it ever touches the database - crud.py
     is the one place that's allowed to write to the users table, so this
-    is the one place that needs to remember to hash."""
+    is the one place that needs to remember to hash.
+
+    created_by_id is None for self-registration (including the founding
+    SUPER_ADMIN) and set to the acting admin's id when created via
+    POST /api/users/."""
     user = User(
         full_name=full_name,
         email=email,
         password_hash=hash_password(password),
         role=role,
+        created_by_id=created_by_id,
     )
     db.add(user)
     db.commit()
