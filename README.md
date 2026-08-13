@@ -12,6 +12,7 @@ FastAPI + SQLAlchemy backend for the E-Commerce ERP System.
 - Task 7: First-admin signup flow, order-items editing, dashboard summary
 - Task 8: SUPER_ADMIN/ADMIN role hierarchy + user management (promote/demote)
 - Task 9: Admins create users directly + "created by" attribution
+- Task 10: Demo data seed script for client showcases
 
 This repo is a monorepo: this directory is the FastAPI backend, and
 `frontend/` is the React app that consumes it.
@@ -226,6 +227,32 @@ this was committed.
   the ORM.
 - **`Base.metadata` sees all 5 tables** via `app/models/__init__.py` -
   this is what lets Alembic autogenerate future migrations correctly.
+
+## Demo data
+
+Before showing this to a client, run the seed script to populate
+realistic products, customers, orders (across all 4 statuses), and demo
+user accounts for each role - an empty app looks unfinished even when
+the code is solid.
+
+```bash
+python -m scripts.seed_demo_data
+```
+
+It's safe to run against a database that already has real data:
+products/customers/users are matched by SKU/email and skipped if they
+already exist, and orders are only seeded once (pass `--force-orders` to
+add another batch). Demo accounts:
+
+| Email | Role | Password |
+|---|---|---|
+| `admin.demo@ledgeryard.io` | ADMIN | `DemoPass123!` |
+| `sales.demo@ledgeryard.io` | SALES | `DemoPass123!` |
+| `inventory.demo@ledgeryard.io` | INVENTORY | `DemoPass123!` |
+
+See `scripts/seed_demo_data.py` for exactly what it creates (18 products
+with a few deliberately below reorder threshold, 8 customers, 12 orders
+spread across PENDING/APPROVED/CANCELLED/COMPLETED).
 
 ## Migrations (Alembic)
 
