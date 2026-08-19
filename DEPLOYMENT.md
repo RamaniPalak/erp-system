@@ -55,6 +55,15 @@ Save - Render will redeploy automatically. Without this step, the
 frontend's requests will be blocked by the browser with a CORS error even
 though the API itself is reachable.
 
+**Important if your service is "Blueprint managed"** (check the label
+next to your service name in Render): `render.yaml` marks `CORS_ORIGINS`
+as `sync: false`, which tells Render not to touch this value on future
+deploys. If you ever see `CORS_ORIGINS` mysteriously reset to
+`http://localhost:5173` after a deploy, check that `sync: false` is still
+present in `render.yaml` on `main` - an earlier version of this file
+didn't have it, which caused exactly that: every push silently reset the
+dashboard value back to the placeholder.
+
 ## 5. Smoke test the deployed stack
 
 1. Visit your Vercel URL
